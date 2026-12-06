@@ -10,7 +10,9 @@ const connectDB = async () => {
         useUnifiedTopology: true,
         maxPoolSize: 10,
         minPoolSize: 2,
-        serverSelectionTimeoutMS: 5000,
+        // Atlas can take several seconds to answer a serverless cold start;
+        // 5s was too tight and killed the instance mid-handshake.
+        serverSelectionTimeoutMS: Number(process.env.MONGO_SERVER_SELECTION_TIMEOUT_MS) || 20000,
         socketTimeoutMS: 45000,
         retryWrites: true,
       },
@@ -40,6 +42,9 @@ const connectDB = async () => {
     });
   } catch (error) {
     logger.error(`Error: ${error.message}`);
+    // On Vercel, exiting kills the function instance and every request
+    // in flight; let the caller retry on the next request instead.
+    if (process.env.VERCEL) throw error;
     process.exit(1);
   }
 };
